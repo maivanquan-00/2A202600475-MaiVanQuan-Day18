@@ -58,15 +58,27 @@ def run_query(query: str, search: HybridSearch, reranker: CrossEncoderReranker) 
     contexts = [r.text for r in reranked] if reranked else [r.text for r in results[:3]]
 
     # TODO (nhóm): Replace with LLM generation for better scores
-    # from openai import OpenAI
-    # client = OpenAI()
-    # context_str = "\n\n".join(contexts)
-    # resp = client.chat.completions.create(model="gpt-4o-mini", messages=[
-    #     {"role": "system", "content": "Trả lời CHỈ dựa trên context. Nếu không có → nói 'Không tìm thấy.'"},
-    #     {"role": "user", "content": f"Context:\n{context_str}\n\nCâu hỏi: {query}"},
-    # ])
-    # answer = resp.choices[0].message.content
-    answer = contexts[0] if contexts else "Không tìm thấy thông tin."
+    try:
+        from openai import OpenAI
+        from config import OPENAI_API_KEY
+        if OPENAI_API_KEY:
+            client = OpenAI(api_key=OPENAI_API_KEY)
+            context_str = "\n\n".join(contexts)
+            resp = client.chat.completions.create(
+                model="gpt-4o-mini", 
+                messages=[
+                    {"role": "system", "content": "Trả lời CHỈ dựa trên context được cung cấp. Nếu trong context không có thông tin, hãy nói 'Không tìm thấy.'"},
+                    {"role": "user", "content": f"Context:\n{context_str}\n\nCâu hỏi: {query}"},
+                ],
+                max_tokens=250
+            )
+            answer = resp.choices[0].message.content.strip()
+        else:
+            answer = contexts[0] if contexts else "Không tìm thấy thông tin."
+    except Exception as e:
+        print("Generation error:", e)
+        answer = contexts[0] if contexts else "Không tìm thấy thông tin."
+        
     return answer, contexts
 
 
